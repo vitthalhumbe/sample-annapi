@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MNIST Digit Drawer</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 50px;
+            background-color: #f0f2f5;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        canvas {
+            border: 2px solid #333;
+            background-color: white;
+            cursor: crosshair;
+            border-radius: 4px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            transition: background 0.2s;
+        }
+
+        #clearBtn {
+            background-color: #e74c3c;
+        }
+
+        #predictBtn {
+            background-color: #2ecc71;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        #result {
+            margin-top: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            height: 30px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Draw a Digit (0-9)</h1>
+    <canvas id="canvas" width="280" height="280"></canvas>
+
+    <div class="controls">
+        <button id="clearBtn" type="button">Clear</button>
+        <button id="predictBtn" type="button">Predict</button>
+    </div>
+
+    <div id="result"></div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const resultDiv = document.getElementById('result');
+
+        // --- FIX 1: FORCE WHITE BACKGROUND ---
+        function initializeCanvas() {
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Reset line settings after fill
+            ctx.lineWidth = 25;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'black';
+        }
+
+        // Initialize on startup
+        initializeCanvas();
+
+        let isDrawing = false;
+
+        // Mouse Events
+        canvas.addEventListener('mousedown', (e) => { isDrawing = true; draw(e); });
+        canvas.addEventListener('mouseup', () => { isDrawing = false; ctx.beginPath(); });
+        canvas.addEventListener('mousemove', draw);
+
+        // Touch Events
+        canvas.addEventListener('touchstart', (e) => { isDrawing = true; draw(e.touches[0]); e.preventDefault(); });
+        canvas.addEventListener('touchend', () => { isDrawing = false; ctx.beginPath(); });
+        canvas.addEventListener('touchmove', (e) => { draw(e.touches[0]); e.preventDefault(); });
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            // --- FIX 2: RE-FILL WHITE ON CLEAR ---
+            initializeCanvas();
+            resultDiv.innerText = "";
+        });
+
+        document.getElementById('predictBtn').addEventListener('click', async () => {
+            canvas.toBlob(async (blob) => {
+                const formData = new FormData();
+                formData.append('file', blob, 'digit.png');
+
+                resultDiv.innerText = "Thinking...";
+
+                try {
+                    const response = await fetch('https://sample-annapi-1.onrender.com/predict', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const data = await response.json();
+                    resultDiv.innerText = `Prediction: ${data.digit} (Confidence: ${(data.confidence * 100).toFixed(1)}%)`;
+                } catch (error) {
+                    console.error(error);
+                    resultDiv.innerText = "Error connecting to server.";
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>
